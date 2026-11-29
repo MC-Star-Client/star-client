@@ -1,4 +1,4 @@
-name: Build & Release Client-Mod
+name: Build & Release StarClient
 
 on:
   push:
@@ -9,12 +9,12 @@ permissions:
   contents: write
 
 concurrency:
-  group: release-client-mod
+  group: release-starclient
   cancel-in-progress: false
 
 env:
-  MOD_VERSION: '0.3.21'
-  ASSET_NAME: 'StarClient-26.3-macOS.jar'
+  MOD_VERSION: '0.4.0'
+  ASSET_NAME: 'StarClient-26.3-ALPHA.jar'
 
 jobs:
   build-mod:
@@ -35,27 +35,31 @@ jobs:
         with:
           gradle-version: '9.7.1'
 
-      - name: Build client-mod
-        working-directory: StarClient-26.3-mod
+      - name: Build StarClient
+        working-directory: StarClient-26.3
         run: gradle --no-daemon --stacktrace build
 
       - name: Collect release JAR
-        working-directory: StarClient-26.3-mod
+        working-directory: StarClient-26.3
         run: |
           set -euo pipefail
           mkdir -p release
-          jar=$(ls -t build/libs/*.jar | grep -v -- '-sources.jar' | grep -v -- '-javadoc.jar' | head -n 1)
-          test -n "$jar" || { echo "no mod jar produced" >&2; exit 1; }
+          jar="build/libs/StarClient-26.3-ALPHA.jar"
+          test -f "$jar" || { echo "no mod jar produced at $jar" >&2; exit 1; }
           cp "$jar" "release/${ASSET_NAME}"
           ls -l release
-          unzip -l "release/${ASSET_NAME}" | grep -q 'dev/performanceclient/hud/ClientHud.class'
+          unzip -l "release/${ASSET_NAME}" | grep -q 'dev/performanceclient/PerformanceClient.class'
+          unzip -l "release/${ASSET_NAME}" | grep -q 'dev/performanceclient/gui/GlassClientMenuScreen.class'
+          unzip -l "release/${ASSET_NAME}" | grep -q 'de/modernoptions/ModernOptionsClient.class'
+          unzip -l "release/${ASSET_NAME}" | grep -q 'de/modernstats/ModernStatsClient.class'
+          unzip -p "release/${ASSET_NAME}" fabric.mod.json | grep -q '"name": "StarClient"'
 
       - name: Upload JAR artifact
         uses: actions/upload-artifact@v4
         with:
-          name: client-mod-jar
+          name: starclient-jar
           if-no-files-found: error
-          path: StarClient-26.3-mod/release/StarClient-26.3-macOS.jar
+          path: StarClient-26.3/release/StarClient-26.3-ALPHA.jar
 
   release:
     name: Publish release
@@ -68,7 +72,7 @@ jobs:
       - name: Download JAR
         uses: actions/download-artifact@v4
         with:
-          name: client-mod-jar
+          name: starclient-jar
           path: release
 
       - name: Write release notes
@@ -76,19 +80,19 @@ jobs:
           {
             echo "Automatisch gebaut aus \`${GITHUB_SHA::7}\` auf \`main\`."
             echo
-            echo "Client-Mod für **Minecraft 26.3** (Fabric Loader >= 0.19.0, Fabric API)."
-            echo "Plattformunabhängig: dieselbe JAR läuft unter Windows, Linux und macOS."
+            echo "StarClient für **Minecraft 26.3** (Fabric Loader >= 0.19.5, Fabric API)."
+            echo "Plattformunabhängig: dieselbe JAR läuft unter macOS, Windows und Linux."
             echo
-            echo "**HUD & Design**"
-            echo "- FPS-/Frametime-Panel mit Live-Graph (Voll oder Simple, F8 schaltet durch)"
-            echo "- CPS-Counter (links/rechts)"
-            echo "- Keystrokes (WASD, Space, Maus, Shift, Sprint)"
-            echo "- Eigenes Crosshair (ersetzt das Vanilla-Crosshair)"
+            echo "**Design (Glas-Oberflächen)**"
+            echo "- Titel-, Welt-Auswahl-, Multiplayer-, Add-Server- und Direct-Connect-Menü"
+            echo "- Create New World, Edit World, Optimize World, Game Rules, Language, Resource Packs, Font Settings, Experiments"
+            echo "- Mod-Menü im Glas-Design, Chat im Client-Design"
+            echo "- Options-, Sound-, Skin-, Online-, Controls- und Mouse-Menü sowie Statistik-Menü"
             echo
-            echo "**Menü & Funktionen**"
-            echo "- Rechts-Shift öffnet das StarClient-Menü mit Modul-Schaltern und Live-Status"
-            echo "- F9 startet/stoppt den Benchmark (5 s Warmup, 30 s Messung)"
-            echo "- Messwerte landen als CSV in \`config/starclient-benchmark.csv\`"
+            echo "**HUD & Funktionen**"
+            echo "- FPS-/Frametime-Anzeige mit Live-Graph, CPS-Counter, Keystrokes"
+            echo "- Eigenes Crosshair mit Pixel-Editor"
+            echo "- Rechts-Shift öffnet das Client-Menü, F8 das HUD-Menü, F9 den Benchmark (CSV in \`config/\`)"
             echo
             echo "**Installation:** JAR zusammen mit [Fabric API](https://modrinth.com/mod/fabric-api) in den \`mods\`-Ordner legen."
             echo
@@ -97,13 +101,13 @@ jobs:
           } > release-notes.md
           cat release-notes.md
 
-      - name: Create release
+      - name: Create fresh release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          tag="StarClient-26.3-macOS-v${MOD_VERSION}"
-          title="StarClient 26.3 macOS (v${MOD_VERSION})"
+          tag="StarClient-26.3-ALPHA-v${MOD_VERSION}"
+          title="StarClient 26.3 ALPHA (v${MOD_VERSION})"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release edit "$tag" --title "$title" --notes-file release-notes.md
           else

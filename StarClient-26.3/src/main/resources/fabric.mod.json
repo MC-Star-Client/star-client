@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "performanceclient",
+  "version": "${version}",
+  "name": "StarClient",
+  "description": "StarClient fuer Fabric 26.3: Glas-Design fuer Titel-, Welt-, Multiplayer-, Options- und Statistik-Menues, HUD mit FPS- und Frametime-Anzeige, CPS, Keystrokes, eigenes Crosshair und Benchmark. Rein clientseitig.",
+  "authors": [
+    "StarClient Team"
+  ],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "dev.performanceclient.PerformanceClient",
+      "de.modernoptions.ModernOptionsClient",
+      "de.modernstats.ModernStatsClient"
+    ]
+  },
+  "mixins": [
+    "performanceclient.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": "26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

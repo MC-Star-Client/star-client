@@ -29,5 +29,5 @@ jobs:
           gradle-version: '9.7.1'
 
       - name: Build StarClient
-        working-directory: StarClient-26.3-mod
+        working-directory: StarClient-26.3
         run: gradle --no-daemon --stacktrace build
