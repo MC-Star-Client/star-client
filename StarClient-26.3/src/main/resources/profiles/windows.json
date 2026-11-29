@@ -1,5 +1,0 @@
-{
-  "window_system": "win32",
-  "env": "default, avoid high process priority",
-  "tested": false
-}
