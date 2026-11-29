@@ -8,7 +8,7 @@ public final class StageOneControl {
 
     public static final StageOneControl INSTANCE = new StageOneControl();
     private Mode mode = Mode.CLIENT;
-    private final ClientPreferences preferences;
+    private volatile ClientPreferences preferences;
 
     private StageOneControl() {
         this.preferences = null; // Will be set by RuntimeController

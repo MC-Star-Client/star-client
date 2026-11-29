@@ -1,0 +1,92 @@
+name: Build & Release Client-Mod
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-client-mod
+  cancel-in-progress: false
+
+jobs:
+  build-mod:
+    name: Build client-mod JAR
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle 9.7.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.7.1'
+
+      - name: Build client-mod
+        working-directory: StarClient-26.3-mod
+        run: gradle --no-daemon --stacktrace build
+
+      - name: Collect release JAR
+        working-directory: StarClient-26.3-mod
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          jar=$(find build/libs -maxdepth 1 -name '*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -n 1)
+          test -n "$jar" || { echo "no mod jar produced" >&2; exit 1; }
+          cp "$jar" release/StarClient-26.3-macOS.jar
+          ls -l release
+
+      - name: Upload JAR artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: client-mod-jar
+          if-no-files-found: error
+          path: StarClient-26.3-mod/release/StarClient-26.3-macOS.jar
+
+  release:
+    name: Publish release
+    needs: build-mod
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download JAR
+        uses: actions/download-artifact@v4
+        with:
+          name: client-mod-jar
+          path: release
+
+      - name: Write release notes
+        run: |
+          {
+            echo "Automatisch gebaut aus \`${GITHUB_SHA::7}\` auf \`main\`."
+            echo
+            echo "Client-Mod für **Minecraft 26.3** (Fabric Loader >= 0.19.0, Fabric API)."
+            echo
+            echo "**Installation:** JAR zusammen mit [Fabric API](https://modrinth.com/mod/fabric-api) in den \`mods\`-Ordner legen."
+            echo
+            echo "**Enthalten**"
+            ls -1 release | sed 's/^/- `/; s/$/`/'
+          } > release-notes.md
+          cat release-notes.md
+
+      - name: Create or update release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="StarClient-26.3-macOS-clientmod"
+          title="StarClient-26.3-macOS (Client-Mod)"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" --title "$title" --notes-file release-notes.md
+          else
+            gh release create "$tag" --title "$title" --notes-file release-notes.md
+          fi
+          gh release upload "$tag" release/StarClient-26.3-macOS.jar --clobber
