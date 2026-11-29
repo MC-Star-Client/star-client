@@ -12,6 +12,10 @@ concurrency:
   group: release-client-mod
   cancel-in-progress: false
 
+env:
+  MOD_VERSION: '0.3.21'
+  ASSET_NAME: 'StarClient-26.3-macOS.jar'
+
 jobs:
   build-mod:
     name: Build client-mod JAR
@@ -40,10 +44,11 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p release
-          jar=$(find build/libs -maxdepth 1 -name '*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' | head -n 1)
+          jar=$(ls -t build/libs/*.jar | grep -v -- '-sources.jar' | grep -v -- '-javadoc.jar' | head -n 1)
           test -n "$jar" || { echo "no mod jar produced" >&2; exit 1; }
-          cp "$jar" release/StarClient-26.3-macOS.jar
+          cp "$jar" "release/${ASSET_NAME}"
           ls -l release
+          unzip -l "release/${ASSET_NAME}" | grep -q 'dev/performanceclient/hud/ClientHud.class'
 
       - name: Upload JAR artifact
         uses: actions/upload-artifact@v4
@@ -72,6 +77,18 @@ jobs:
             echo "Automatisch gebaut aus \`${GITHUB_SHA::7}\` auf \`main\`."
             echo
             echo "Client-Mod für **Minecraft 26.3** (Fabric Loader >= 0.19.0, Fabric API)."
+            echo "Plattformunabhängig: dieselbe JAR läuft unter Windows, Linux und macOS."
+            echo
+            echo "**HUD & Design**"
+            echo "- FPS-/Frametime-Panel mit Live-Graph (Voll oder Simple, F8 schaltet durch)"
+            echo "- CPS-Counter (links/rechts)"
+            echo "- Keystrokes (WASD, Space, Maus, Shift, Sprint)"
+            echo "- Eigenes Crosshair (ersetzt das Vanilla-Crosshair)"
+            echo
+            echo "**Menü & Funktionen**"
+            echo "- Rechts-Shift öffnet das StarClient-Menü mit Modul-Schaltern und Live-Status"
+            echo "- F9 startet/stoppt den Benchmark (5 s Warmup, 30 s Messung)"
+            echo "- Messwerte landen als CSV in \`config/starclient-benchmark.csv\`"
             echo
             echo "**Installation:** JAR zusammen mit [Fabric API](https://modrinth.com/mod/fabric-api) in den \`mods\`-Ordner legen."
             echo
@@ -80,16 +97,16 @@ jobs:
           } > release-notes.md
           cat release-notes.md
 
-      - name: Create or update release
+      - name: Create release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          tag="StarClient-26.3-macOS-clientmod"
-          title="StarClient-26.3-macOS (Client-Mod)"
+          tag="StarClient-26.3-macOS-v${MOD_VERSION}"
+          title="StarClient 26.3 macOS (v${MOD_VERSION})"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release edit "$tag" --title "$title" --notes-file release-notes.md
           else
             gh release create "$tag" --title "$title" --notes-file release-notes.md
           fi
-          gh release upload "$tag" release/StarClient-26.3-macOS.jar --clobber
+          gh release upload "$tag" "release/${ASSET_NAME}" --clobber

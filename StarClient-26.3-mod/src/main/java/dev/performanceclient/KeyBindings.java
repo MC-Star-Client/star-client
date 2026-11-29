@@ -1,115 +1,36 @@
 package dev.performanceclient;
 
-import java.lang.reflect.Constructor;
-import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.minecraft.client.KeyMapping;
 
+/** Client keybindings, registered through the Fabric key mapping API. */
 public final class KeyBindings {
-    private static Object menuKey;
-    private static Method consumeClick;
-    private static int rightShift = -1;
+    private static KeyMapping menu;
+    private static KeyMapping benchmark;
+    private static KeyMapping hud;
 
     private KeyBindings() {}
 
-    public static boolean registered() {
-        return menuKey != null && consumeClick != null;
-    }
-
-    public static int rightShiftCode() {
-        return rightShift;
-    }
-
     public static void register() {
-        try {
-            Class<?> input = Class.forName("com.mojang.blaze3d.platform.InputConstants");
-            rightShift = input.getField("KEY_RSHIFT").getInt(null);
-            Class<?> mapping = Class.forName("net.minecraft.client.KeyMapping");
-
-            Object key = construct(mapping, input, rightShift);
-            Object registeredKey = registerWithFabric(key, mapping);
-            menuKey = registeredKey != null ? registeredKey : key;
-            consumeClick = mapping.getMethod("consumeClick");
-            PerformanceClient.LOGGER.info("PerformanceClient key registered: Right Shift opens the menu (see Controls)");
-        } catch (Throwable t) {
-            menuKey = null;
-            PerformanceClient.LOGGER.warn("PerformanceClient key NOT registered ({}). Fallback: F8 / Right Shift hook.", t.toString());
-        }
+        menu = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+            "key.starclient.menu", InputConstants.KEY_RSHIFT, KeyMapping.Category.MISC));
+        benchmark = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+            "key.starclient.benchmark", InputConstants.KEY_F9, KeyMapping.Category.MISC));
+        hud = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+            "key.starclient.hud", InputConstants.KEY_F8, KeyMapping.Category.MISC));
+        PerformanceClient.LOGGER.info("Keybindings registered: Right Shift (menu), F9 (benchmark), F8 (HUD)");
     }
 
-    public static boolean consumeMenuClick() {
-        if (!registered()) return false;
-        try {
-            boolean pressed = false;
-            while ((Boolean) consumeClick.invoke(menuKey)) pressed = true;
-            return pressed;
-        } catch (Throwable t) {
-            menuKey = null;
-            PerformanceClient.LOGGER.warn("PerformanceClient key polling disabled: {}", t.toString());
-            return false;
-        }
+    public static boolean consumeMenu() {
+        return menu != null && menu.consumeClick();
     }
 
-    private static Object construct(Class<?> mapping, Class<?> input, int keyCode) throws Exception {
-        String name = "key.performanceclient.menu";
-        for (Constructor<?> c : mapping.getConstructors()) {
-            Class<?>[] p = c.getParameterTypes();
-            if (p.length < 3 || p[0] != String.class) continue;
-            try {
-                if (p.length == 4 && p[2] == int.class) {
-                    Object type = enumConstant(p[1], "KEYSYM");
-                    return c.newInstance(name, type, keyCode, category(p[3]));
-                }
-                if (p.length == 3 && p[1] == int.class) {
-                    return c.newInstance(name, keyCode, category(p[2]));
-                }
-            } catch (ReflectiveOperationException ignored) { }
-        }
-        throw new NoSuchMethodException("Kein passender KeyMapping-Konstruktor");
+    public static boolean consumeBenchmark() {
+        return benchmark != null && benchmark.consumeClick();
     }
 
-    private static Object enumConstant(Class<?> type, String preferred) {
-        Object[] all = type.getEnumConstants();
-        for (Object o : all) if (o.toString().equals(preferred)) return o;
-        return all[0];
-    }
-
-    private static Object category(Class<?> type) throws Exception {
-        if (type == String.class) return "key.category.performanceclient.main";
-        for (Method m : type.getMethods()) {
-            if (!Modifier.isStatic(m.getModifiers()) || !m.getName().equals("register") ||
-                m.getParameterCount() != 1) continue;
-            Object id = identifier(m.getParameterTypes()[0]);
-            return m.invoke(null, id);
-        }
-        throw new NoSuchMethodException("Keine Category.register(...) gefunden");
-    }
-
-    private static Object identifier(Class<?> idClass) throws Exception {
-        for (String method : new String[]{"fromNamespaceAndPath", "of"}) {
-            try {
-                return idClass.getMethod(method, String.class, String.class).invoke(
-                    null, PerformanceClient.ID, "main");
-            } catch (NoSuchMethodException ignored) { }
-        }
-        throw new NoSuchMethodException("Kein Identifier-Factory gefunden");
-    }
-
-    private static Object registerWithFabric(Object key, Class<?> mapping) {
-        for (String helperName : new String[]{
-                "net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper",
-                "net.fabricmc.fabric.api.client.keybinding.v1.KeyMappingHelper",
-                "net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper"}) {
-            try {
-                Class<?> helper = Class.forName(helperName);
-                for (Method m : helper.getMethods()) {
-                    if (Modifier.isStatic(m.getModifiers()) && m.getName().startsWith("register")
-                            && m.getParameterCount() == 1 &&
-                            m.getParameterTypes()[0].isAssignableFrom(mapping)) {
-                        return m.invoke(null, key);
-                    }
-                }
-            } catch (ReflectiveOperationException ignored) { }
-        }
-        throw new IllegalStateException("Fabric-Keybinding-Helper nicht gefunden");
+    public static boolean consumeHud() {
+        return hud != null && hud.consumeClick();
     }
 }

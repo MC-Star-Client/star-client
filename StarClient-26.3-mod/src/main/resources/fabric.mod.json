@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "id": "performanceclient",
   "version": "${version}",
-  "name": "PerformanceClient",
-  "description": "Client-Mod mit FPS-HUD, CPS-Counter, Tastatureingaben, Benchmark-Funktionen und experimentellen Performance-Features. Für Modpacks geeignet.",
+  "name": "StarClient",
+  "description": "StarClient für Fabric 26.3: anpassbares HUD mit FPS- und Frametime-Graph, CPS-Counter, Keystrokes, eigenem Crosshair und Benchmark. Rein clientseitig, für Modpacks geeignet.",
   "authors": [
-    "PerformanceClient Team"
+    "StarClient Team"
   ],
   "contact": {},
   "license": "MIT",

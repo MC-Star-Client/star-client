@@ -1,63 +1,27 @@
 package dev.performanceclient;
 
 import dev.performanceclient.pvp.CrosshairSettings;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
-import java.lang.reflect.Proxy;
-import java.util.function.Function;
-
+/** Wraps the vanilla crosshair HUD element so it can be hidden by the client. */
 public final class VanillaCrosshairHider {
     private VanillaCrosshairHider() {}
 
-    private static Class<?> find(String... names) throws ClassNotFoundException {
-        for (String n : names) {
-            try { return Class.forName(n); } catch (ClassNotFoundException ignored) { }
-        }
-        throw new ClassNotFoundException(String.join(" | ", names));
-    }
-
     public static void install() {
         try {
-            final Class<?> registry = find(
-                "net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry",
-                "net.fabricmc.fabric.api.client.rendering.v1.HudElementRegistry");
-            final Class<?> element = find(
-                "net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement",
-                "net.fabricmc.fabric.api.client.rendering.v1.HudElement");
-            final Class<?> vanilla = find(
-                "net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements",
-                "net.fabricmc.fabric.api.client.rendering.v1.VanillaHudElements");
-            final Object crosshairId = vanilla.getField("CROSSHAIR").get(null);
-            Method replace = null;
-            for (Method m : registry.getMethods()) {
-                if (m.getName().equals("replaceElement") && m.getParameterCount() == 2 &&
-                    Modifier.isStatic(m.getModifiers()))
-                    replace = m;
-            }
-            if (replace == null) throw new NoSuchMethodException("HudElementRegistry.replaceElement");
-
-            final Function<Object, Object> replacer = original -> Proxy.newProxyInstance(
-                element.getClassLoader(), new Class<?>[] {element},
-                (proxy, method, args) -> {
-                    if (Modifier.isAbstract(method.getModifiers()) && shouldHide())
-                        return null;
-                    try {
-                        return method.invoke(original, args);
-                    } catch (InvocationTargetException e) {
-                        throw e.getCause();
-                    }
+            HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, original ->
+                (graphics, deltaTracker) -> {
+                    if (!shouldHide()) original.extractRenderState(graphics, deltaTracker);
                 });
-            replace.invoke(null, crosshairId, replacer);
-            PerformanceClient.LOGGER.info("PerformanceClient: Vanilla crosshair HUD element wrapped (hidden while Custom Crosshair is on)");
+            PerformanceClient.LOGGER.info("Vanilla crosshair wrapped (hidden while custom crosshair is active)");
         } catch (Throwable t) {
-            PerformanceClient.LOGGER.warn("PerformanceClient: could not wrap vanilla crosshair HUD element", t);
+            PerformanceClient.LOGGER.warn("Could not wrap the vanilla crosshair HUD element", t);
         }
     }
 
-    private static boolean shouldHide() {
-        final var prefs = RuntimeController.INSTANCE.preferences;
+    public static boolean shouldHide() {
+        var prefs = RuntimeController.INSTANCE.preferences;
         return prefs != null && CrosshairSettings.on(prefs);
     }
 }
