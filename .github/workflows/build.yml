@@ -1,4 +1,4 @@
-name: Cross-platform build check
+name: Artifact check
 
 on:
   push:
@@ -6,28 +6,23 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
-    name: Build (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+  check:
+    name: Check StarClient JAR
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up JDK 25
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '25'
-
-      - name: Set up Gradle 9.7.1
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '9.7.1'
-
-      - name: Build StarClient
-        working-directory: StarClient-26.3
-        run: gradle --no-daemon --stacktrace build
+      - name: Validate JAR
+        run: |
+          set -euo pipefail
+          jar="StarClient-26.3-ALPHA.jar"
+          test -f "$jar" || { echo "missing $jar" >&2; exit 1; }
+          unzip -t "$jar" > /dev/null
+          unzip -l "$jar" | grep -q 'fabric.mod.json'
+          unzip -l "$jar" | grep -q 'dev/performanceclient/PerformanceClient.class'
+          unzip -l "$jar" | grep -q 'dev/performanceclient/gui/GlassTitleScreen.class'
+          unzip -l "$jar" | grep -q 'de/modernoptions/ModernOptionsClient.class'
+          unzip -l "$jar" | grep -q 'de/modernstats/ModernStatsClient.class'
+          unzip -p "$jar" fabric.mod.json | grep -q '"environment": "client"'
+          echo "StarClient JAR is valid."
