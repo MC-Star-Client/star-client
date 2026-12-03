@@ -74,7 +74,7 @@ jobs:
             echo "Automatisch gebaut aus \`${GITHUB_SHA::7}\` auf \`main\`."
             echo
             echo "StarClient für **Minecraft 26.3** auf **macOS** (Fabric Loader >= 0.19.5, Java 25, Fabric API)."
-            echo "Die JAR ist plattformunabhängig und läuft auch unter Windows und Linux."
+            echo "Die JAR ist plattformunabhängig; offiziell getestet ist bisher nur macOS."
             echo
             echo "**Design (Glas-Oberflächen)**"
             echo "- Titel-, Welt-Auswahl-, Multiplayer-, Add-Server- und Direct-Connect-Menü"
