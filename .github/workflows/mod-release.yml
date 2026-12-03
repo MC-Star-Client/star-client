@@ -102,8 +102,8 @@ jobs:
           tag="StarClient-26.3-ALPHA-v${MOD_VERSION}-${RELEASE_EDITION}"
           title="StarClient 26.3 ALPHA (v${MOD_VERSION} - ${RELEASE_EDITION})"
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release edit "$tag" --title "$title" --notes-file release-notes.md
+            gh release edit "$tag" --title "$title" --notes-file release-notes.md --prerelease=false
           else
-            gh release create "$tag" --title "$title" --notes-file release-notes.md
+            gh release create "$tag" --title "$title" --notes-file release-notes.md --prerelease=false
           fi
           gh release upload "$tag" "release/${ASSET_NAME}" --clobber
