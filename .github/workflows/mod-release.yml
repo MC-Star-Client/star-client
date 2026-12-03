@@ -64,6 +64,13 @@ jobs:
       - name: Write release notes
         run: |
           {
+            echo "🔴 ⚠️ **ACHTUNG: WINDOWS UND LINUX SIND NOCH NICHT GETESTET !!!** ⚠️ 🔴"
+            echo
+            echo "Diese Version wurde **nur unter macOS getestet**. Die Windows- und Linux-Version sind **noch nicht getestet** –"
+            echo "bei Fehlern bitte ein **Ticket auf Discord** aufmachen: https://discord.gg/DkFB6tTYmV"
+            echo
+            echo "---"
+            echo
             echo "Automatisch gebaut aus \`${GITHUB_SHA::7}\` auf \`main\`."
             echo
             echo "StarClient für **Minecraft 26.3** auf **macOS** (Fabric Loader >= 0.19.5, Java 25, Fabric API)."
